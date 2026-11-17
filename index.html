@@ -9,120 +9,48 @@
     * { box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 12px;
-      margin: 0;
-      background: #fafafa;
-      color: #222;
+      padding: 12px; margin: 0; background: #fafafa; color: #222;
     }
     h2 { font-size: 20px; margin: 8px 0; }
     p { font-size: 13px; color: #666; margin: 6px 0 12px; }
     code { background: #eee; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
 
     .status {
-      margin: 10px 0;
-      padding: 8px 12px;
-      background: #f0f0f0;
-      border-radius: 6px;
-      font-size: 13px;
-      line-height: 1.4;
+      margin: 10px 0; padding: 8px 12px; background: #f0f0f0;
+      border-radius: 6px; font-size: 13px; line-height: 1.4;
     }
 
     .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin: 14px 0;
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; margin: 14px 0;
     }
-    .controls label {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 14px;
-    }
+    .controls label { display: flex; align-items: center; gap: 4px; font-size: 14px; }
     input[type="number"] {
-      padding: 6px;
-      font-size: 15px;
-      width: 72px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
+      padding: 6px; font-size: 15px; width: 72px;
+      border: 1px solid #ccc; border-radius: 4px;
     }
     button {
-      padding: 8px 14px;
-      font-size: 15px;
-      cursor: pointer;
-      border: none;
-      border-radius: 6px;
-      background: #007bff;
-      color: white;
+      padding: 8px 14px; font-size: 15px; cursor: pointer;
+      border: none; border-radius: 6px; background: #007bff; color: white;
     }
     button.danger { background: #dc3545; }
 
-    #qrcode-container {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 16px;
-      justify-content: center;
+    .logo-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin: 0 0 12px; font-size: 13px; color: #555;
     }
-    .ticket {
-      text-align: center;
-      border: 1px solid #ddd;
-      padding: 8px;
-      border-radius: 8px;
-      background: #fff;
-      flex: 0 0 auto;
-      max-width: 100%;
-    }
-    .ticket canvas,
-    .ticket img {
-      display: block;
-      max-width: 100%;
-      height: auto;
-      margin: 0 auto;
-    }
-    .ticket-label {
-      margin-top: 6px;
-      font-size: 13px;
-      color: #333;
-      font-weight: bold;
-      white-space: nowrap;
-    }
+    .logo-row input[type="file"] { font-size: 12px; }
+    #logoStatus { font-size: 12px; color: #888; }
 
-    /* ===== 新增：二维码容器与中心 logo ===== */
-    .qr-wrapper {
-      position: relative;
-      display: inline-block;
-      line-height: 0;
+    #qrcode-container {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      margin-top: 16px; justify-content: center;
     }
-    .qr-logo {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 18%;
-      height: 18%;
-      padding: 2px;
-      background: #ffffff;
-      border-radius: 50%;
-      box-sizing: content-box;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 2;
-      pointer-events: none;
+    .ticket-img {
+      display: block; background: #fff; border-radius: 10px;
+      box-shadow: 0 1px 5px rgba(0,0,0,.12);
+      max-width: 100%; height: auto; cursor: pointer;
     }
-    /* 提高优先级，覆盖 .ticket img 的 height:auto */
-    .ticket .qr-logo img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      border-radius: 50%;
-      display: block;
-      margin: 0;
-      max-width: 100%;
-    }
-    /* ===== 新增结束 ===== */
 
     @media (max-width: 480px) {
       body { padding: 10px; }
@@ -131,8 +59,6 @@
       input[type="number"] { width: 64px; font-size: 14px; }
       button { padding: 7px 12px; font-size: 14px; }
       #qrcode-container { gap: 10px; }
-      .ticket { padding: 6px; }
-      .ticket-label { font-size: 12px; }
     }
   </style>
 </head>
@@ -149,14 +75,26 @@
     <button class="danger" onclick="resetCounter()">重置今日计数器</button>
   </div>
 
+  <div class="logo-row">
+    <label for="logoFile">自定义中心 logo（可选，上传后立即生效并保存）：</label>
+    <input type="file" id="logoFile" accept="image/*">
+    <span id="logoStatus"></span>
+  </div>
+
   <div id="qrcode-container"></div>
 
   <script>
     const COUNTER_KEY = 'ticket_counter_v1';
-    const SECRET_KEY = 'Utopia_QQ_XG_AT_6715'; // 必须与核销页一致
+    const SECRET_KEY = 'Utopia_QQ_XG_AT_6715';
+    const SCALE = 2;
+    const LOGO_STORAGE_KEY = 'ticket_logo_v1';
 
-    // ===== 新增：剧场 logo 地址，替换成你的真实图片 =====
-    const LOGO_URL = 'https://raw.githubusercontent.com/Scomet6715/Utopia-generation/refs/heads/main/Utopia_logo.png';
+    // 依次尝试：jsDelivr 的 CORS 支持最好，raw.githubusercontent 作为备选
+    const LOGO_URLS = [
+      'https://cdn.jsdelivr.net/gh/Scomet6715/Utopia-generation@main/Utopia_logo.png',
+      'https://raw.githubusercontent.com/Scomet6715/Utopia-generation/main/Utopia_logo.png',
+      'https://raw.githubusercontent.com/Scomet6715/Utopia-generation/refs/heads/main/Utopia_logo.png'
+    ];
 
     // ---- 加密：XOR + Base64 ----
     function encrypt(text) {
@@ -192,9 +130,7 @@
       try {
         const parsed = JSON.parse(raw);
         return { date: parsed.date || '', maxCounter: parsed.maxCounter || 0 };
-      } catch {
-        return { date: '', maxCounter: 0 };
-      }
+      } catch { return { date: '', maxCounter: 0 }; }
     }
 
     function setCounter(date, maxCounter) {
@@ -223,14 +159,149 @@
       document.getElementById('qrcode-container').innerHTML = '';
     }
 
-    // 根据屏幕宽度计算二维码尺寸：手机上一行约放两个，桌面封顶 300
     function calcQrSize() {
       const vw = Math.min(window.innerWidth, 800);
       const size = Math.floor(vw * 0.42);
       return Math.max(130, Math.min(300, size));
     }
 
-    function generateTickets() {
+    // ---- logo 管理：本地优先，其次 CDN ----
+    let localLogoDataURL = (() => {
+      try { return localStorage.getItem(LOGO_STORAGE_KEY) || null; } catch { return null; }
+    })();
+    let logoCache = undefined; // undefined=未加载 / null=失败 / Image=成功
+
+    function loadImage(url, useCors) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        if (useCors) img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
+    function loadImageFromDataURL(dataURL) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = dataURL;
+      });
+    }
+
+    async function loadLogo() {
+      if (logoCache !== undefined) return logoCache;
+
+      if (localLogoDataURL) {
+        const img = await loadImageFromDataURL(localLogoDataURL);
+        logoCache = img;
+        return img;
+      }
+
+      // 必须带 CORS 加载，否则 canvas 被污染、无法导出
+      for (const url of LOGO_URLS) {
+        const img = await loadImage(url, true);
+        if (img) { logoCache = img; return img; }
+      }
+
+      logoCache = null;
+      return null;
+    }
+
+    const logoStatusEl = document.getElementById('logoStatus');
+    if (localLogoDataURL) {
+      logoStatusEl.textContent = '✅ 使用已保存的本地 logo';
+    }
+
+    document.getElementById('logoFile').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        localLogoDataURL = reader.result;
+        logoCache = undefined; // 清除缓存
+        try {
+          localStorage.setItem(LOGO_STORAGE_KEY, localLogoDataURL);
+          logoStatusEl.textContent = '✅ 已使用本地 logo（已保存，刷新后仍生效）';
+        } catch {
+          logoStatusEl.textContent = '✅ 已使用本地 logo（图片较大，未能保存到本地存储）';
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // 图片按 cover 方式绘制到正方形区域，避免变形
+    function drawImageCover(ctx, img, dx, dy, dw, dh) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+      const s = Math.max(dw / iw, dh / ih);
+      const sw = dw / s;
+      const sh = dh / s;
+      const sx = (iw - sw) / 2;
+      const sy = (ih - sh) / 2;
+      ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
+
+    function composeTicketImage(qrCanvas, labelText, size, logoImg) {
+      const padding = Math.max(10, Math.round(size * 0.08));
+      const labelH = Math.round(size * 0.17);
+      const w = size + padding * 2;
+      const h = size + padding * 2 + labelH;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * SCALE);
+      canvas.height = Math.round(h * SCALE);
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(SCALE, SCALE);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+
+      // 二维码（关闭平滑，边缘更锐利）
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrCanvas, padding, padding, size, size);
+      ctx.imageSmoothingEnabled = true;
+
+      // 中心 logo：白底圆 + 圆形裁剪
+      if (logoImg) {
+        const cx = padding + size / 2;
+        const cy = padding + size / 2;
+        const r = size * 0.09;
+        const bgR = r + Math.max(2, size * 0.015);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, bgR, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+        drawImageCover(ctx, logoImg, cx - r, cy - r, r * 2, r * 2);
+        ctx.restore();
+      }
+
+      // 票号文字
+      const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      let fontSize = Math.round(size * 0.105);
+      ctx.font = `bold ${fontSize}px ${fontFamily}`;
+      while (ctx.measureText(labelText).width > w - padding * 2 && fontSize > 9) {
+        fontSize -= 1;
+        ctx.font = `bold ${fontSize}px ${fontFamily}`;
+      }
+      ctx.fillStyle = '#333333';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, w / 2, padding + size + labelH / 2);
+
+      return canvas;
+    }
+
+    async function generateTickets() {
       const startNum = parseInt(document.getElementById('startNum').value, 10);
       const count = parseInt(document.getElementById('count').value, 10);
 
@@ -257,49 +328,63 @@
       const dateLabel = yymmddToLabel(today);
       const qrSize = calcQrSize();
 
+      // 加载 logo：失败不影响出票
+      logoStatusEl.textContent = '正在加载 logo…';
+      const logoImg = await loadLogo();
+      logoStatusEl.textContent = logoImg
+        ? (localLogoDataURL ? '✅ 使用本地 logo' : '✅ 使用网络 logo')
+        : '⚠️ logo 加载失败，本次生成的门票不含 logo（请上传本地 logo 后重试）';
+
+      const tmpHolder = document.createElement('div');
+
       let current = startNum;
       for (let i = 0; i < count; i++) {
         const serial = String(current).padStart(3, '0');
         const ticketId = `Utopia_${today}_${serial}`;
         const encrypted = encrypt(ticketId);
+        const labelText = `${dateLabel}${current}号票`;
 
-        const ticketDiv = document.createElement('div');
-        ticketDiv.className = 'ticket';
-
-        // 二维码容器改为 .qr-wrapper，用于相对定位 logo
-        const qrWrapper = document.createElement('div');
-        qrWrapper.className = 'qr-wrapper';
-        ticketDiv.appendChild(qrWrapper);
-
-        const label = document.createElement('div');
-        label.className = 'ticket-label';
-        label.textContent = `${dateLabel}${current}号票`;
-        ticketDiv.appendChild(label);
-
-        container.appendChild(ticketDiv);
-
-        // 生成二维码（纠错等级保持 H，这是加 logo 的前提）
-        new QRCode(qrWrapper, {
+        tmpHolder.innerHTML = '';
+        new QRCode(tmpHolder, {
           text: encrypted,
-          width: qrSize,
-          height: qrSize,
+          width: qrSize * SCALE,
+          height: qrSize * SCALE,
           colorDark: '#000000',
           colorLight: '#ffffff',
           correctLevel: QRCode.CorrectLevel.H
         });
 
-        // ===== 新增：在二维码中心叠加剧场 logo =====
-        const logoBox = document.createElement('div');
-        logoBox.className = 'qr-logo';
-        const logoImg = document.createElement('img');
-        logoImg.src = LOGO_URL;
-        logoImg.alt = '剧场Logo';
-        // 图片加载失败时隐藏整个 logo，避免破图遮挡二维码
-        logoImg.onerror = () => { logoBox.style.display = 'none'; };
-        logoBox.appendChild(logoImg);
-        qrWrapper.appendChild(logoBox);
-        // ===== 新增结束 =====
+        const qrCanvas = tmpHolder.querySelector('canvas');
+        if (!qrCanvas) {
+          alert('二维码生成失败，请检查 qrcode.min.js 是否加载成功。');
+          return;
+        }
 
+        const finalCanvas = composeTicketImage(qrCanvas, labelText, qrSize, logoImg);
+
+        let imgSrc = null;
+        try {
+          imgSrc = finalCanvas.toDataURL('image/png');
+        } catch (err) {
+          imgSrc = null; // 极少数情况画布被污染，降级显示 canvas
+        }
+
+        let node;
+        const displayW = Math.round(qrSize + qrSize * 0.16) + 'px';
+        if (imgSrc) {
+          node = document.createElement('img');
+          node.src = imgSrc;
+          node.alt = labelText;
+          node.className = 'ticket-img';
+          node.style.width = displayW;
+        } else {
+          node = finalCanvas;
+          node.className = 'ticket-img';
+          node.style.width = displayW;
+          node.style.height = 'auto';
+        }
+
+        container.appendChild(node);
         current++;
       }
 
