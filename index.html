@@ -29,6 +29,10 @@
       padding: 6px; font-size: 15px; width: 72px;
       border: 1px solid #ccc; border-radius: 4px;
     }
+    input[type="date"] {
+      padding: 6px; font-size: 15px;
+      border: 1px solid #ccc; border-radius: 4px;
+    }
     button {
       padding: 8px 14px; font-size: 15px; cursor: pointer;
       border: none; border-radius: 6px; background: #007bff; color: white;
@@ -57,6 +61,7 @@
       h2 { font-size: 18px; }
       .controls { gap: 8px; }
       input[type="number"] { width: 64px; font-size: 14px; }
+      input[type="date"] { font-size: 14px; }
       button { padding: 7px 12px; font-size: 14px; }
       #qrcode-container { gap: 10px; }
     }
@@ -64,13 +69,14 @@
 </head>
 <body>
   <h2>乌托邦喜剧门票生成</h2>
-  <p>票号格式：<code>Utopia_yymmdd_001</code>，二维码内为加密后的密文。</p>
+  <p>票号格式：<code>Utopia_yymmdd_001</code>（yymmdd 为出票日期），二维码内为加密后的密文；图片下方显示的是<strong>演出日期</strong>。</p>
 
   <div class="status" id="status"></div>
 
   <div class="controls">
     <label>今日起始编号：<input type="number" id="startNum" value="1" min="1" max="999"></label>
     <label>生成数量：<input type="number" id="count" value="5" min="1" max="200"></label>
+    <label>演出日期：<input type="date" id="showDate"></label>
     <button onclick="generateTickets()">生成</button>
     <button class="danger" onclick="resetCounter()">重置今日计数器</button>
   </div>
@@ -88,6 +94,7 @@
     const SECRET_KEY = 'Utopia_QQ_XG_AT_6715';
     const SCALE = 2;
     const LOGO_STORAGE_KEY = 'ticket_logo_v1';
+    const SHOW_DATE_KEY = 'ticket_show_date_v1';
 
     // 依次尝试：jsDelivr 的 CORS 支持最好，raw.githubusercontent 作为备选
     const LOGO_URLS = [
@@ -110,6 +117,8 @@
       return btoa(binary);
     }
 
+    // ---- 日期工具 ----
+    // 出票日期（用于票号 yymmdd）
     function getTodayYYMMDD() {
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
@@ -124,6 +133,30 @@
       return `${mm}月${dd}日`;
     }
 
+    // 今天的 ISO 日期（YYYY-MM-DD），用于 date 输入框默认值
+    function todayISODate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // ISO 日期 -> 图片上的演出日期文字
+    // 同年显示 "M月D日"，跨年显示 "YYYY年M月D日"
+    function isoToShowLabel(iso) {
+      if (!iso) return '';
+      const parts = iso.split('-');
+      if (parts.length !== 3) return '';
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      if (!y || !m || !d) return '';
+      const nowYear = new Date().getFullYear();
+      return y === nowYear ? `${m}月${d}日` : `${y}年${m}月${d}日`;
+    }
+
+    // ---- 计数器 ----
     function getCounter() {
       const raw = localStorage.getItem(COUNTER_KEY);
       if (!raw) return { date: '', maxCounter: 0 };
@@ -144,10 +177,10 @@
       const startInput = document.getElementById('startNum');
 
       if (stored.date === today && stored.maxCounter > 0) {
-        statusDiv.textContent = `今天（${yymmddToLabel(today)}）已生成到第 ${stored.maxCounter} 号，下一张建议从第 ${stored.maxCounter + 1} 号开始。`;
+        statusDiv.textContent = `今日（出票日期 ${yymmddToLabel(today)}）已生成到第 ${stored.maxCounter} 号，下一张建议从第 ${stored.maxCounter + 1} 号开始。`;
         startInput.value = stored.maxCounter + 1;
       } else {
-        statusDiv.textContent = `今天（${yymmddToLabel(today)}）尚未生成，默认从第 1 号开始。你可以手动修改起始编号。`;
+        statusDiv.textContent = `今日（出票日期 ${yymmddToLabel(today)}）尚未生成，默认从第 1 号开始。你可以手动修改起始编号。`;
         startInput.value = 1;
       }
     }
@@ -231,6 +264,17 @@
       reader.readAsDataURL(file);
     });
 
+    // ---- 演出日期输入框：默认今天，修改后保存 ----
+    const showDateInput = document.getElementById('showDate');
+    (function initShowDate() {
+      let saved = null;
+      try { saved = localStorage.getItem(SHOW_DATE_KEY); } catch {}
+      showDateInput.value = saved || todayISODate();
+    })();
+    showDateInput.addEventListener('change', () => {
+      try { localStorage.setItem(SHOW_DATE_KEY, showDateInput.value); } catch {}
+    });
+
     // 图片按 cover 方式绘制到正方形区域，避免变形
     function drawImageCover(ctx, img, dx, dy, dw, dh) {
       const iw = img.naturalWidth || img.width;
@@ -285,7 +329,7 @@
         ctx.restore();
       }
 
-      // 票号文字
+      // 演出日期 + 票号文字
       const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
       let fontSize = Math.round(size * 0.105);
       ctx.font = `bold ${fontSize}px ${fontFamily}`;
@@ -312,10 +356,22 @@
         return;
       }
 
+      // 演出日期校验
+      const showDateISO = showDateInput.value;
+      if (!showDateISO) {
+        alert('请先选择演出日期');
+        return;
+      }
+      const showDateLabel = isoToShowLabel(showDateISO);
+      if (!showDateLabel) {
+        alert('演出日期格式无效，请重新选择');
+        return;
+      }
+
       const container = document.getElementById('qrcode-container');
       container.innerHTML = '';
 
-      const today = getTodayYYMMDD();
+      const today = getTodayYYMMDD();   // 出票日期（仅用于票号与加密）
       const stored = getCounter();
 
       if (stored.date === today && startNum <= stored.maxCounter) {
@@ -325,7 +381,6 @@
         if (!ok) return;
       }
 
-      const dateLabel = yymmddToLabel(today);
       const qrSize = calcQrSize();
 
       // 加载 logo：失败不影响出票
@@ -340,9 +395,9 @@
       let current = startNum;
       for (let i = 0; i < count; i++) {
         const serial = String(current).padStart(3, '0');
-        const ticketId = `Utopia_${today}_${serial}`;
+        const ticketId = `Utopia_${today}_${serial}`;   // 票号仍用出票日期
         const encrypted = encrypt(ticketId);
-        const labelText = `${dateLabel}${current}号票`;
+        const labelText = `${showDateLabel}${current}号票`;  // 图片上显示演出日期
 
         tmpHolder.innerHTML = '';
         new QRCode(tmpHolder, {
